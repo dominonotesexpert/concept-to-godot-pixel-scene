@@ -13,9 +13,9 @@
 
 <br/>
 
-![Live Godot 4.7.2 Showcase — Twilight Fantasy Canal City & Sunset Jiangnan Water Village](docs/media/hero_showcase.gif)
+![Live Godot 4.7.2 Showcase — Static Concept PNG to Living Twilight Fantasy Canal City](docs/media/hero_showcase.gif)
 
-<sub>Real Godot 4.7.2 GPU captures — <b>Top loop:</b> Twilight Fantasy Canal City (<code>640×360</code>, <code>0 diff px / 100.0%</code> rest match, built with Codex Desktop zero API key) · <b>Bottom loop:</b> Sunset Jiangnan Water Village (<code>512×288</code>, 7 GPU wind trees + 4 padded reeds + hot-swap LUTs).</sub>
+<sub>Real Godot 4.7.2 GPU capture — <b>1 static <code>640×360</code> concept PNG -> <code>0 diff px (100.0%)</code> Godot 4 lock</b> -> live GPU wind trees, canal ripples &amp; walkable bridge -> continuous Sunset -> Blue Hour -> Night + dynamic streetlamps &amp; portable lantern -> Dawn -> Day -> live Guildhouse drag (<code>+226 px</code>, <code>0</code> pinholes).</sub>
 
 <br/>
 
@@ -77,6 +77,7 @@ Every terrain pixel belongs to strictly **one** owner: `HARD_LOCKED` (stones, wa
 
 > **Prerequisites (Both Platforms)**
 > - **Python 3.10+** with **`Pillow`** (`pip install Pillow`) — zero heavy PyTorch/CUDA/SDK dependencies!
+> - **Strongly Recommended for AI-Generated Concept Art**: Install MIT [`Retro-Diffusion/pixel-art-fixer`](https://github.com/Retro-Diffusion/pixel-art-fixer) (`git clone https://github.com/Retro-Diffusion/pixel-art-fixer && pip install -e pixel-art-fixer/python`) so `scripts/pixel_clean.py` automatically recovers clean `640×360` pixel grids from blurry/high-res AI outputs (e.g., `1672×941` with `700K+` mixed RGB colors)!
 > - **Godot 4.3+** (verified on **Godot 4.7.2** `gl_compatibility` and `forward_plus`) for live GPU visual QA and playing `Environment.tscn` / `PlayableDemo.tscn`.
 > - **Install via real directory copy (`cp -R`)**: Prefer `cp -R` over symlinks so sandboxed desktop agents can read `scripts/`, `recipes/`, and `references/` cleanly.
 
@@ -116,11 +117,14 @@ Claude Code CLI does not have a built-in image generator, so Phase 2 background 
 
 ## Important Tips & Gotchas Before You Run
 
-1. **Pass a Qualifying `640×360` 16:9 Hi-Bit Concept Image (Phase 1 Gate)**:
-   - Phase 1 (`scripts/pixel_clean.py --check-concept --target-tier 640x360`) intentionally **hard-stops** blurry non-pixel renders or coarse `480×270` images upscaled to `1080p` before Phase 2 spends time or API credits.
-   - `640×360` is the default PC sweet spot (`720p ×2`, `1080p ×3`, `1440p ×4`, `4K ×6` with exact uniform integer pixels; note Steam Deck `1280×800` 16:10 leaves `40 px` top/bottom letterbox unless extra vertical art is authored).
-   - For slightly blurry/compressed AI pixel art, optionally install MIT [`Retro-Diffusion/pixel-art-fixer`](https://github.com/Retro-Diffusion/pixel-art-fixer) (`pip install -e pixel-art-fixer/python`) — `pixel_clean.py` will invoke `pixelfixer --extract` automatically before strictly re-gating!
-   - Keep characters/crowds out of doorways in your input concept image so peeling and walkable navigation stay spotless.
+1. **AI Concept Art Is Rarely True `640×360` — How to Fix It in 30 Seconds (Phase 1 Gate)**:
+   - Most AI image generators (ChatGPT/GPT Image, Gemini, Midjourney) output high-resolution pseudo-pixel images (for example, our raw fantasy city was `1672×941` with `771,061` mixed RGB colors and `98.34%` color entropy!).
+   - Phase 1 (`scripts/pixel_clean.py --check-concept --target-tier 640x360 --auto-fix-out work/approved_master.png`) intentionally **hard-stops** (`CONCEPT_REJECTED`) so blurry fake pixels never ruin downstream lighting or waste 30–40 minutes.
+   - **3 fast ways to turn a great-composition AI image into a passing `640×360` master**:
+     1. **One-time install for automatic repair (Recommended)**: Install MIT [`Retro-Diffusion/pixel-art-fixer`](https://github.com/Retro-Diffusion/pixel-art-fixer) (`git clone https://github.com/Retro-Diffusion/pixel-art-fixer && pip install -e pixel-art-fixer/python`). Once `pixelfixer` is installed, `pixel_clean.py --auto-fix-out` calls it automatically!
+     2. **Zero-install browser tool**: Upload your AI image to the free web version [retrodiffusion.ai/tools/pixel-art-fixer](https://www.retrodiffusion.ai/tools/pixel-art-fixer) (or [`Tezumie/Image-to-Pixel`](https://github.com/Tezumie/Image-to-Pixel)), download the extracted crisp grid, and pass it back to the agent.
+     3. **Ask the Agent directly**: If `CONCEPT_REJECTED` reports `pixelfixer not found`, just tell Claude Code / Codex Desktop: *"Install `Retro-Diffusion/pixel-art-fixer` in the active Python env, extract the grid to `640×360` (`<= 160` OKLab colors via `pixel_clean.py`), and re-run Phase 1 check."* (That is exactly how our `1672×941` / `771,061`-color city became a crisp `640×360` / `160`-color `CONCEPT_PASS` master!)
+   - `640×360` is the default PC sweet spot (`720p ×2`, `1080p ×3`, `1440p ×4`, `4K ×6` with exact uniform integer pixels; note Steam Deck `1280×800` 16:10 leaves `40 px` top/bottom letterbox unless extra vertical art is authored). Keep characters/crowds out of doorways in your concept image so peeling and navigation stay spotless.
 2. **Point to the Right Python & Godot Binaries**:
    - On macOS/Linux, system `python3` often lacks `Pillow`. Pass your virtualenv path (e.g., `.venv/bin/python`) in your prompt, and pass `/Applications/Godot.app/Contents/MacOS/Godot` (or `godot4`) if Godot isn't on `$PATH`.
 3. **Host-Native Aspect Ratio Check (Codex Desktop)**:

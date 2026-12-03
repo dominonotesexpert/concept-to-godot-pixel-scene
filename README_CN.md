@@ -13,9 +13,9 @@
 
 <br/>
 
-![Godot 4.7.2 实机演示 —— 暮色奇幻运河城 & 江南黄昏水乡](docs/media/hero_showcase.gif)
+![Godot 4.7.2 实机演示 —— 静态概念图 0 像素偏差转活态奇幻运河城](docs/media/hero_showcase.gif)
 
-<sub>真实 Godot 4.7.2 GPU 实机抓帧 —— <b>前半段：</b>暮色奇幻运河城（<code>640×360</code>，静帧 <code>0 diff px / 100.0%</code> 精准还原，Codex 桌面版零 API Key 一次生成）· <b>后半段：</b>江南黄昏水乡（<code>512×288</code>，7 棵 GPU 风动树 + 4 簇补边芦苇 + 一键切换世界色调主题）。</sub>
+<sub>真实 Godot 4.7.2 GPU 连续实录 —— <b>1 张静态 <code>640×360</code> 概念图 -> <code>0 diff px (100.0%)</code> 精准切入 Godot 4</b> -> 树影风动、运河水波与过桥漫步 -> 连续黄昏→蓝调→深夜与路灯/提灯实机打光 -> 黎明→白昼完整循环 -> 实机拖走钟楼（<code>+226 px</code>，底层石板 0 孔洞）。</sub>
 
 <br/>
 
@@ -77,6 +77,7 @@
 
 > **通用前置条件**
 > - **Python 3.10+** 与 **`Pillow`**（`pip install Pillow`）—— 零 CUDA / PyTorch / 第三方重型 SDK 依赖。
+> - **强烈建议顺手安装 `pixelfixer`（自动修复 AI 假像素）**：AI 原图通常是 `1672×941` 等高分假像素（含几十万杂色），提前装好 MIT 开源的 [`Retro-Diffusion/pixel-art-fixer`](https://github.com/Retro-Diffusion/pixel-art-fixer)（`git clone https://github.com/Retro-Diffusion/pixel-art-fixer && pip install -e pixel-art-fixer/python`），Phase 1 脚本会自动抽取修复成标准 `640×360` 像素网格！
 > - **Godot 4.3+**（已在 **Godot 4.7.2** `gl_compatibility` 与 `forward_plus` 实机验证），用于运行场景与 Tier-2 真机 GPU 验收。
 > - **推荐使用真实目录复制（`cp -R`）而非软链接**：桌面端沙箱（如 Codex Desktop）经常拒绝跨目录追踪软链。
 
@@ -117,11 +118,14 @@ Claude Code CLI 没有内置生图工具，因此 Phase 2 背景修复与精灵�
 
 ## 实盘使用必须注意的 5 件事
 
-1. **概念图必须先过 Phase 1 `640×360` 像素密度门禁**：
-   - `scripts/pixel_clean.py --check-concept --target-tier 640x360` 会在进入 Phase 2 前主动拦截模糊油画图、严重压缩假像素或 `480×270` 粗图硬放大，避免白白跑掉 30–40 分钟和修图额度。
-   - `640×360` 是 PC 16:9 黄金基准档位（`720p ×2`、`1080p ×3`、`1440p ×4`、`4K ×6` 全整数等宽像素；Steam Deck `1280×800` 为 16:10，保留 16:9 构图时上下留 `40 px` 黑边）。
-   - 若输入图轻微模糊，推荐可选安装 MIT 开源的 [`Retro-Diffusion/pixel-art-fixer`](https://github.com/Retro-Diffusion/pixel-art-fixer)（`pip install -e pixel-art-fixer/python`），脚本会自动调用修复后再严格复检。
-   - 生成概念图时建议加 `quiet empty plaza with NO crowds blocking doorways`（不要让大量随机路人挡住门廊），扣图和行走区域会干净得多。
+1. **AI 生图往往不是标准 `640×360` —— 30 秒快速修复过 Phase 1 门禁**：
+   - 市面主流 AI 生图模型（ChatGPT / GPT Image / Gemini / Midjourney）直接出的“像素风”几乎都是高分抗锯齿假像素——比如我们实测生成暮色运河城时，原图就是 `1672×941`、含 **`771,061` 种杂色（熵值 `98.34%`）**。
+   - `pixel_clean.py --check-concept --target-tier 640x360 --auto-fix-out work/approved_master.png` 会在 Phase 1 主动拦截（`CONCEPT_REJECTED`），防止拿脏图浪费 30–40 分钟和修图额度。
+   - **如果原图构图已经很满意，3 种最快的修复方式**：
+     1. **一劳永逸自动修（推荐）**：在当前 Python 环境里装好 MIT 开源的 [`Retro-Diffusion/pixel-art-fixer`](https://github.com/Retro-Diffusion/pixel-art-fixer)（`git clone https://github.com/Retro-Diffusion/pixel-art-fixer && pip install -e pixel-art-fixer/python`），装完 `pixelfixer` 后 `pixel_clean.py --auto-fix-out` 会全自动抽取还原网格！
+     2. **零安装网页一键修**：把原图丢进官方免费网页版 [retrodiffusion.ai/tools/pixel-art-fixer](https://www.retrodiffusion.ai/tools/pixel-art-fixer)（或 [`Tezumie/Image-to-Pixel`](https://github.com/Tezumie/Image-to-Pixel)）抽成真像素网格再喂回给代理。
+     3. **一句话让 AI 代理现场修**：看到 `找不到 pixelfixer` 拦截时，直接回复 Codex / Claude Code：**“请在当前虚拟环境安装 Retro-Diffusion/pixel-art-fixer，把这张图抽成标准 640×360 并用 pixel_clean.py 锁定 ≤160 色，重新跑 Phase 1 质检给我确认。”**（我们的运河城正是这样 1 步从 `1672×941 / 771,061 色` 洗成了锐利的 `640×360 / 160 色` `CONCEPT_PASS` 母版！）
+   - `640×360` 是 PC 16:9 黄金基准档位（`720p ×2`、`1080p ×3`、`1440p ×4`、`4K ×6` 全整数等宽像素；Steam Deck `1280×800` 为 16:10，保留 16:9 构图时上下留 `40 px` 黑边）。生成概念图时建议加 `quiet empty plaza with NO crowds blocking doorways`，避免路人挡门。
 2. **显式指定装好 `Pillow` 的 Python 与 Godot 路径**：
    - macOS/Linux 系统自带 `python3` 通常没有 `Pillow`；如用虚拟环境，在提示词里写明 `.venv/bin/python` 与 Godot 可执行文件路径（如 `/Applications/Godot.app/Contents/MacOS/Godot`）最省心。
 3. **Codex 原生修图注意保持 `16:9` 比例**：
