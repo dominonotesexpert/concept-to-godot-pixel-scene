@@ -1,0 +1,181 @@
+<div align="center">
+
+# concept-to-godot-pixel-scene
+
+**Turn a single concept art image into a live, editable 2D pixel-art Godot 4.3+ game scene — with ~0px rest fidelity, GPU wind trees, 6-step water ripples, dynamic lights, and day/night world color themes.**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg)](LICENSE)
+[![Godot 4.3+](https://img.shields.io/badge/Godot-4.3%2B%20(Tested%204.7.2)-478cbf.svg)](https://godotengine.org/)
+[![Python 3.10+ Pillow](https://img.shields.io/badge/Python-3.10%2B%20%2B%20Pillow-3776ab.svg)](https://python-pillow.org/)
+[![Claude Code & Codex Desktop](https://img.shields.io/badge/Agents-Claude%20Code%20%7C%20Codex%20Desktop-a855f7.svg)](#quick-start-codex-desktop-vs-claude-code)
+
+**English** | [简体中文](README_CN.md)
+
+<br/>
+
+![Live Godot 4.7.2 Showcase — Twilight Fantasy Canal City & Sunset Jiangnan Water Village](docs/media/hero_showcase.gif)
+
+<sub>Real Godot 4.7.2 GPU captures — <b>Top loop:</b> Twilight Fantasy Canal City (<code>640×360</code>, <code>0 diff px / 100.0%</code> rest match, built with Codex Desktop zero API key) · <b>Bottom loop:</b> Sunset Jiangnan Water Village (<code>512×288</code>, 7 GPU wind trees + 4 padded reeds + hot-swap LUTs).</sub>
+
+<br/>
+
+[![Watch Full 1080p60 Showcase Video](docs/media/video_poster.jpg)](docs/media/concept-to-godot-pixel-scene-launch.mp4)
+
+<sub>▶️ Click the poster above to view the full 26s 1080p60 launch showcase (<code>docs/media/concept-to-godot-pixel-scene-launch.mp4</code>). <i>Maintainer tip: drag & drop the MP4 directly into GitHub's web README editor to replace this poster with an inline auto-playable GitHub <code>&lt;video&gt;</code> embed.</i></sub>
+
+</div>
+
+---
+
+## Why This Skill Exists
+
+Turning static concept art into a **real, playable, editor-ready** 2D pixel-art game scene normally breaks down in three places:
+
+1. **AI "fake pixels" & palette mud**: Raw AI JPEGs look pixelated at a glance yet contain `100,000+` mixed RGB colors and non-integer mixels that ruin day/night shaders and normal lighting.
+2. **Whack-a-mole motion bugs**: Animating water makes riverbank stones shimmer like liquid; animating reeds leaves static duplicate ghosts underneath or makes stone paths wobble.
+3. **Unusable flat exports**: Moving a tree or house leaves gaping pinholes, dark shadows, or missing walls behind it.
+
+**`concept-to-godot-pixel-scene`** solves this with a strict **Agent + Deterministic Python Toolkit + Godot 4 Recipe** split:
+- The **Coding Agent** (Codex Desktop / Claude Code / Antigravity) handles scene understanding, dual-mask planning, Godot `.tscn` assembly, and visual QA.
+- **12 pure Python 3.10+ & Pillow scripts (`scripts/`)** lock exact math: pixel-grid gating, OKLab palette locking (`<= 256` colors), `0 px` outside-mask stitching, `0`-pinhole object extraction, tight-atlas tree splitting, land-eroded water SDFs, disjoint 3-domain terrain locking, 1px-padded EDT normals, semantic LUT baking, and Godot linting.
+- **Drop-in Godot 4.3+ recipes (`recipes/godot4/`)** assemble a clean, reusable `packs/<scene_slug>/Environment.tscn` + per-object `objects/*.tscn` (with zero hardcoded player/HUD) plus an optional `scenes/PlayableDemo.tscn`.
+
+---
+
+## Real End-to-End Showcases (Godot 4.7.2 GPU Verified)
+
+![Twin Studio Worlds — Day/Sunset vs Glowing Night](docs/media/showcase_worlds.png)
+
+### One-Shot Build Time & Measured Parity
+
+| Verified Agent & Model | Mode | Typical One-Shot Build Time (after qualifying concept passes Phase 1) | Showcase Highlights |
+| :--- | :--- | :--- | :--- |
+| **Codex Desktop (`Codex GPT 6.2 Astra Max`)** | **`host_native` (Zero API Key)** | **~30–40 minutes** | `640×360` Twilight Fantasy Canal City: **`0` diff pixels (`100.0%` exact rest match)**, `0 / 197,558` hard-locked stone pixels moving, `10/10 PROVEN` acceptance checks, Guildhouse (`+226 px`) & Tavern (`-200 px`) movable with `0` mismatches to healed plaza. |
+| **Claude Code (`Claude Opus 5.5 Ex High`)** | **BYOK REST (`.env.local`)** | **~30–40 minutes** | Full automated multi-pass peeling, GPU wind trees, rolling foliage, day/dusk/blue-hour/night/dawn LUTs, Bayer 4×4 roof occlusion, `0` lint errors, `0` secret leaks, clean drop-in host verification. |
+
+### 1. Near-0px Concept Fidelity & Movable Objects (Zero Pinholes)
+
+Move the **Guildhouse (`+226 px`)**, **Tavern (`-200 px`)**, or **Weeping Willow (`+86 px`)** freely in the Godot Editor — dual-mask peeling (`object_mask` vs `inpaint_mask`) heals every wall, cobblestone plaza, and shadow behind them:
+
+![0px Rest Fidelity & Movable Objects Proof](docs/media/proof_0px_and_movable.png)
+
+### 2. Two-Layer Atmosphere: 256-Color Semantic LUT + Stepped `Q_fixed` 2D Lights
+
+No muddy grey dark screen overlays. One shared `P × 40` semantic LUT shifts each material role (`ground`, `foliage`, `water`, `masonry`, `warm emissive`, `cool neon`) along its own curve — and hot-swaps entire biome themes (`Teal Mist`, `Winter Frost`, `Rainy Fog`) in 1 frame with **zero art redrawn**, while `Q_fixed` EDT-normal local point lights re-illuminate walls and plazas cleanly in crisp pixel bands:
+
+![Day/Night Semantic LUT & Stepped Q_fixed Lighting Proof](docs/media/proof_day_night_lighting.png)
+
+### 3. Disjoint 3-Domain Motion Lock (`0 px` Stone & Building Wobble)
+
+Every terrain pixel belongs to strictly **one** owner: `HARD_LOCKED` (stones, walls, roads, bridges + `>= 1 px` guard moat -> **`0 px` motion invariant**), `OPEN_WATER` (plate-refined + `1 px` land-only erosion), or `GROUND_FOLIAGE` (meadow grass & enclosed wildflowers), while tall reed clumps are peeled completely with `--pad-x 4` sway headroom and healed underneath (**zero static ghosting**):
+
+![Disjoint 3-Domain Motion Isolation Proof](docs/media/proof_3domain_motion.png)
+
+---
+
+## Quick Start: Codex Desktop vs Claude Code
+
+> **Prerequisites (Both Platforms)**
+> - **Python 3.10+** with **`Pillow`** (`pip install Pillow`) — zero heavy PyTorch/CUDA/SDK dependencies!
+> - **Godot 4.3+** (verified on **Godot 4.7.2** `gl_compatibility` and `forward_plus`) for live GPU visual QA and playing `Environment.tscn` / `PlayableDemo.tscn`.
+> - **Install via real directory copy (`cp -R`)**: Prefer `cp -R` over symlinks so sandboxed desktop agents can read `scripts/`, `recipes/`, and `references/` cleanly.
+
+### Option A — Codex Desktop (Zero API Key · Works Out of the Box!)
+
+Codex Desktop (ChatGPT Desktop) natively supports image generation and editing (`host_native` mode). **You do NOT need `.env.local`, `OPENAI_API_KEY`, or external OpenAI Images API billing.**
+
+1. Copy this repository into your Codex personal skills directory (do **not** copy it into both `~/.codex/skills/` and `~/.agents/skills/` to avoid duplicate skill registration):
+   ```bash
+   cp -R /path/to/concept-to-godot-pixel-scene ~/.codex/skills/concept-to-godot-pixel-scene
+   ```
+2. Restart or start a new session in Codex Desktop and open your target empty project folder.
+3. Invoke `$concept-to-godot-pixel-scene` with your concept art image (or ask Codex Desktop to generate a `640×360` 16:9 concept image first using the built-in template in `references/01-concept-intake-and-peeling.md`), explicitly telling it to use **`host_native` mode** (built-in native image generation/editing) and pointing it to your Pillow-enabled Python & Godot binary if they are not on `PATH`.
+
+### Option B — Claude Code / Headless CLI (BYOK via `.env.local`)
+
+Claude Code CLI does not have a built-in image generator, so Phase 2 background healing and sprite-sheet generation run through `scripts/image_provider.py` using your own API key:
+
+1. Copy this repository into your Claude personal skills directory:
+   ```bash
+   cp -R /path/to/concept-to-godot-pixel-scene ~/.claude/skills/concept-to-godot-pixel-scene
+   ```
+2. Inside your **scene project workspace folder**, create a gitignored **`.env.local`** file with your **OpenAI API key** (default recommended for masked `/v1/images/edits` + transparent sheets):
+   ```bash
+   # <your_project_folder>/.env.local  (NEVER commit this file!)
+   OPENAI_API_KEY="sk-..."
+   ```
+3. **Want to use Google Gemini ("Nano Banana") instead?**
+   Copy `provider_config.example.json` to `provider_config.json` in your project folder, switch `default_provider` and `task_routing` (`edit` / `sheet` / `reproject`) to `"gemini_banana"` (updating `model` / `base_url` if needed), and put **`GEMINI_API_KEY`** into your project's `.env.local`:
+   ```bash
+   # <your_project_folder>/.env.local
+   GEMINI_API_KEY="AIza..."
+   ```
+   *(The toolkit automatically handles OpenAI's white-to-alpha mask polarity flip, Gemini's border chroma-key cleanup, SHA-256 disk caching so reruns cost `$0`, `--dry-run` previewing, and a hard `max_api_calls_per_run` cap!)*
+
+---
+
+## Important Tips & Gotchas Before You Run
+
+1. **Pass a Qualifying `640×360` 16:9 Hi-Bit Concept Image (Phase 1 Gate)**:
+   - Phase 1 (`scripts/pixel_clean.py --check-concept --target-tier 640x360`) intentionally **hard-stops** blurry non-pixel renders or coarse `480×270` images upscaled to `1080p` before Phase 2 spends time or API credits.
+   - `640×360` is the default PC sweet spot (`720p ×2`, `1080p ×3`, `1440p ×4`, `4K ×6` with exact uniform integer pixels; note Steam Deck `1280×800` 16:10 leaves `40 px` top/bottom letterbox unless extra vertical art is authored).
+   - For slightly blurry/compressed AI pixel art, optionally install MIT [`Retro-Diffusion/pixel-art-fixer`](https://github.com/Retro-Diffusion/pixel-art-fixer) (`pip install -e pixel-art-fixer/python`) — `pixel_clean.py` will invoke `pixelfixer --extract` automatically before strictly re-gating!
+   - Keep characters/crowds out of doorways in your input concept image so peeling and walkable navigation stay spotless.
+2. **Point to the Right Python & Godot Binaries**:
+   - On macOS/Linux, system `python3` often lacks `Pillow`. Pass your virtualenv path (e.g., `.venv/bin/python`) in your prompt, and pass `/Applications/Godot.app/Contents/MacOS/Godot` (or `godot4`) if Godot isn't on `$PATH`.
+3. **Host-Native Aspect Ratio Check (Codex Desktop)**:
+   - Some chat/desktop image editors default to `3:2` (`1536×1024`) even when given a `16:9` base image. `scripts/plate_stitch.py` automatically detects this and emits `aspect_warning` — always keep edited plates at `16:9` matching `approved_master.png`.
+4. **Never Commit Secrets or Scratch Runs**:
+   - `.gitignore` already excludes `.env.local`, `provider_config.json`, `work/`, `runs/`, `qa/`, and `.godot/`. In addition, `scripts/check_godot_project.py lint` automatically scans the generated Godot project for leaked API keys (`sk-*`, `AIza*`).
+5. **What Is Included vs Your Game Code**:
+   - This skill outputs a **clean, modular environment framework** (`packs/<scene_slug>/Environment.tscn` + `objects/*.tscn` + `HOST_INTEGRATION.md` + `scenes/PlayableDemo.tscn`). To integrate into an existing Godot 4 game, follow `HOST_INTEGRATION.md` or test with `scripts/check_godot_project.py install-pack --pack ... --host ...`. Gameplay quests, combat, audio, and UI remain cleanly yours.
+
+---
+
+## Included Deterministic Toolkit (`scripts/`)
+
+| Script | Responsibility |
+| :--- | :--- |
+| `pixel_clean.py` | Two-stage Phase-1 concept intake gate (`640×360` / `480×270`), optional `pixel-art-fixer` recovery, OKLab palette lock (`<= 256` colors), hard `0/255` alpha |
+| `image_provider.py` | `host_native` zero-key handoff + `chroma-clean` binary-alpha sprite-sheet cleanup + BYOK REST client (`openai_gpt_image`, `gemini_banana`, `openai_compatible`) with SHA-256 disk cache & budget cap |
+| `plate_stitch.py` | Zero-drift mask compositor (`0 px` drift outside `inpaint_mask` + aspect-ratio mismatch diagnostic) |
+| `diff_extract.py` | Dual-mask (`object_mask` zero-pinhole) & multi-component diff extractor + `layers.json` foot-anchor metadata |
+| `sheet_slicer.py` | Packed sprite-sheet slicer (`auto` / `grid`) + full-canvas external layer cropper (`layers`) |
+| `tree_split.py` | Broadleaf Watershed (`trunk + inside + 10-14 clumps`) & pine tier tight-atlas packer (`clump_id < 64`, 100% rest parity) |
+| `edt_normal.py` | 1px-padded exact Felzenszwalb 2D EDT outline normal map baker |
+| `water_sdf.py` | Plate-refined liquid `shore_sdf.png` baker (`--refine-plate --erode-px 1 --debug-overlay`) for `0 px` bank-stone flicker |
+| `terrain_motion_masks.py` | Disjoint 3-domain partitioner (`HARD_LOCKED` / `OPEN_WATER` / `GROUND_FOLIAGE`) + padded tall-grass/reed clump peeler (`peel-clump --pad-x 4`) |
+| `lut_builder.py` | 8-role × 5-mood OKLab semantic LUT (`P × 40`, hot-swappable themes) & multi-role / 8-slot independent emissive `RGBA8` index baker |
+| `contact_sheet.py` | 4× zoom magenta/cyan pinhole sheet, false-color clump review, and A/B diff heatmap |
+| `check_godot_project.py` | Godot 4.3+ static lint (sway padding, `1:1` single-screen zoom, zero secret leaks), `TileMapLayer` encoder, clean host `install-pack`, Tier-2 GPU QA runner, and `verify-acceptance` gate |
+
+---
+
+## Offline Verification Suite (`$0` API Spend)
+
+Run all 14 offline unit tests (covering BYOK mocks, `host_native` zero-key handoff, `chroma-clean`, `0 px` stitching, `tree_split` 100% rest parity, EDT normal symmetry, `Q_fixed` zero-light safety, water bank refinement, 3-domain isolation, two-stage intake auto-fix, and Godot host drop-in):
+
+```bash
+python3 tests/test_toolkit.py
+```
+
+---
+
+## Repository Structure
+
+```text
+concept-to-godot-pixel-scene/
+├── SKILL.md                        # Agent 5-phase SOP & rules
+├── README.md / README_CN.md        # English & Chinese documentation
+├── provider_config.example.json    # host_native + OpenAI / Gemini / custom gateway template
+├── scripts/                        # 12 pure Python 3.10+ & Pillow deterministic CLI tools
+├── recipes/godot4/                 # Hardened .gdshaderinc, .gdshader, and .gd building blocks
+├── references/                     # Intake gate, Godot architecture, QA pitfalls & lighting rules
+├── assets/checkerboard_16x16.png   # Pixel-grid ruler reference for sprite-sheet locks
+├── docs/media/                     # Real Godot 4.7.2 GPU showcase figures, GIF & launch video
+└── tests/test_toolkit.py           # 14 offline unit tests ($0 API spend)
+```
+
+## License
+
+MIT License — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

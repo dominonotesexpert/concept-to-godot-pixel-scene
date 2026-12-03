@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "default_provider": "gemini_banana",
+  "providers": {
+    "host_native": {
+      "type": "host_native",
+      "api_key_env": "",
+      "model": "host-builtin-image-tool",
+      "requires_api_key": false
+    },
+    "openai_gpt_image": {
+      "type": "openai_gpt_image",
+      "api_key_env": "OPENAI_API_KEY",
+      "base_url": "https://api.openai.com/v1",
+      "model": "gpt-image-2.6-flare",
+      "quality": "high",
+      "size": "1024x1024",
+      "timeout_sec": 120
+    },
+    "gemini_banana": {
+      "type": "gemini_banana",
+      "api_key_env": "GEMINI_API_KEY",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta",
+      "model": "gemini-3.1-flash-image-preview",
+      "image_size": "2K",
+      "timeout_sec": 120
+    },
+    "openai_compatible": {
+      "type": "openai_compatible",
+      "api_key_env": "CUSTOM_IMAGE_API_KEY",
+      "base_url": "https://example-gateway.invalid/v1",
+      "model": "gpt-image-1",
+      "quality": "high",
+      "size": "1024x1024",
+      "timeout_sec": 120
+    }
+  },
+  "task_routing": {
+    "reproject": "gemini_banana",
+    "edit": "openai_gpt_image",
+    "sheet": "openai_gpt_image"
+  },
+  "guardrails": {
+    "dry_run": false,
+    "max_api_calls_per_run": 8,
+    "cache_dir": "work/api_cache",
+    "max_retries": 2,
+    "retry_backoff_sec": [2, 6]
+  }
+}

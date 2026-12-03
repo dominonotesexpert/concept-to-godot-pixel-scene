@@ -1,0 +1,30 @@
+# Secrets & local provider configs (NEVER commit API keys!)
+.env
+.env.*
+!.env.example
+provider_config.json
+
+# Local scene generation workspaces, API caches & QA outputs
+work/
+runs/
+qa/
+baked/
+godot_project/
+qa_host_project/
+qa_report/
+.godot/
+
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+*.bak
