@@ -35,23 +35,42 @@ python3 scripts/pixel_clean.py --input <concept_image> --check-concept --target-
 
 ### Ready-to-Adapt Concept Art Regeneration Prompt Templates (`640×360` Hi-Bit 16:9)
 
-> **改写要领**：AI 生图模型只看画面构图比例，不看你写的像素数字。锁死 `640×360` 级细腻度的核心是写明 **「16:9 宽屏中远景 + 3/4 正交微俯视（无鱼眼）+ 门/人物约占画高 1/10 + 精细瓦片/砖石/叶簇 + 禁止粗块 8-bit 与油画模糊」**。
+> **v4.0 美术导演铁律（彻底消灭“AI 平铺堆料味”）**：
+> AI 原图之所以进引擎后显得“平、满、像插画贴纸”，核心原因是**全屏 100% 塞满均匀高频细节、没有暗色前景框景、没有明暗大反差**。无论横版侧视还是 3/4 俯视，生图时必须死守 4 条电影构图纪律：
+> 1. **10%–20% 极暗前景框景（Dark Foreground Framing Ink）**：画面边缘用暗屋檐、藤蔓、烟囱、礁石或栏杆剪影框出电影景深；
+> 2. **70% 平静区 / 30% 细节聚焦区**：背景天空、暗墙、远景与大水面保持克制简洁，只把高频细节与亮色集中在核心叙事焦点上；
+> 3. **强主光与深暗部统一（Shared Shadow Ink）**：拒绝全屏均匀甜腻中亮调，把环境暗部压入统一冷暗基色，让 `1–4` 处暖灯/霓虹/天光光柱形成 `>= 3:1` 视觉焦点；
+> 4. **自带叙事活物线索**：预留可动元素位置（蒸汽摊位、悬挂灯笼、晾衣绳、电车轨道、水洼镜面、飞鸟天际、破屋顶光束）。
+>
+> **改写要领**：AI 生图模型只看画面构图比例，不看你写的像素数字。锁死 `640×360` 级细腻度的核心是写明 **「16:9 宽屏 + 清晰 4–5 层景深 + 暗前景框景 + 70/30 留白 + 强光比 + 门/人物比例锚点 + 禁止粗块 8-bit 与油画模糊」**。
 
-1. **通用填空模板（Universal Formula — 替换 `[...]` 即可）**：
+1. **电影感横版侧视通用模板（Cinematic Side-View — 强烈推荐用于高氛围/强倒影/强光柱场景）**：
    ```text
-   [Scene subject, architecture, terrain, and time-of-day mood], fine 32-bit hi-bit pixel art (640x360 crisp pixel density), 16:9 widescreen, wide establishing shot in clean 3/4 top-down orthographic camera (~30 deg pitch, NO fish-eye), small detailed scale where a doorway or villager is ~1/10 of frame height, intricate roof tiles, fine stonework, layered foliage clusters, 5 clear depth layers (far sky/horizon, distant silhouettes, flat walkable mid ground/water, separable hero landmarks, subtle foreground corner framing), clear directional key light + 3 to 6 distinct glowing light sources (warm windows/lanterns/neon signs), crisp 1px pixel edges, clean limited palette (<= 160 colors), NO chunky 8-bit/16-bit blocks, NO blurry oil painting, NO painterly anti-aliasing, NO UI or text overlays.
+   [Cinematic atmospheric subject, single strong narrative focal point, weather & time-of-day mood], fine 32-bit hi-bit pixel art (640x360 crisp pixel density), 16:9 widescreen, cinematic side-view layered 2D composition (like Eastward / Replaced / Norco), 10-20% very dark foreground framing silhouette at left/right/bottom edges (eaves, vines, railings, rocks), 70% calm low-contrast atmospheric space vs 30% rich detail concentrated on the focal subject, 4-5 distinct depth planes separated by atmospheric haze, dramatic key-to-shade lighting contrast with deep unified cool shadow ink and 1 to 3 intense warm or neon light pools casting vivid reflections on wet puddles/water, crisp 1px pixel edges, disciplined limited palette (64-128 colors), NO busy wallpaper clutter, NO uniform bright pastel wash, NO chunky 8-bit blocks, NO painterly blur, NO UI or text overlays.
    ```
-2. **范例 A — 水车磨坊 / 江南古镇 / 田园村落（Pastoral Mill / Village）**：
+2. **电影范例 S1 — 雨夜高架桥拉面摊（Rainy Bridge Ramen Stall — 强倒影 + 蒸汽 + 电车 + 暖光反差）**：
    ```text
-   A serene twilight pixel-art watermill village beside a clear winding stream with an arched stone bridge, wooden waterwheel, timber-and-plaster mill house, weeping willow and roadside reeds, warm amber glowing windows and lantern reflections on water, sunset-to-blue-hour sky over distant mountains; fine 32-bit hi-bit pixel art (640x360 crisp pixel density), 16:9 widescreen, wide establishing 3/4 top-down orthographic view (~30 deg pitch), small detailed scale (doorway ~1/10 of frame height), intricate roof tiles and stone paving, crisp 1px edges, NO chunky 8-bit blocks, NO painterly blur, NO fish-eye.
+   A peaceful rainy night Japanese ramen stall tucked beneath a weathered brick railway viaduct arch, warm amber glowing stall counter with wooden stools, steaming broth pot, hanging paper lanterns under the arch, wet dark asphalt foreground puddle vividly reflecting the golden stall glow, distant misty teal city high-rises with tiny blinking red beacons, elevated train track along the top of the bridge, very dark foreground framing silhouette of dripping eaves and parked bicycle on left/right edges; fine 32-bit hi-bit pixel art (640x360), 16:9 side-view cinematic 2D composition, 70% calm dark rainy mood vs 30% warm detailed focal stall, crisp 1px edges, 64-96 disciplined colors, NO painterly blur, NO busy clutter.
    ```
-3. **范例 B — 赛博朋克霓虹雨夜小巷（Cyberpunk Rainy Alley）**：
+3. **电影范例 S2 — 废墟温室旧车站（Overgrown Glasshouse Station — 丁达尔光束 + 植物 + 叙事主角）**：
    ```text
-   A moody nocturnal cyberpunk backstreet alley with wet asphalt puddles reflecting cyan and magenta neon signs, noodle stall, overhead pipes, fire escapes, and layered distant megastructure skyline; fine 32-bit hi-bit pixel art (640x360 crisp pixel density), 16:9 widescreen, wide establishing 3/4 orthographic side-angled view, small detailed scale (stall doorway ~1/10 of frame height), crisp pixel brickwork and legible neon strokes, dark ambient base with distinct emissive signage, NO chunky 8-bit blocks, NO soft airbrush bloom, NO 3D render blur, NO fish-eye.
+   An overgrown abandoned train station under a shattered iron-and-glass greenhouse roof, dramatic diagonal golden afternoon sunbeams piercing through broken glass panes onto a moss-covered platform and rusted vintage train carriage, tiny sapling sprouting from cracked concrete, hazy ruined city towers in the far background, dark tangled foreground vines and iron railings framing the outer edges; fine 32-bit hi-bit pixel art (640x360), 16:9 cinematic side-view 2D composition, strong sunlit-vs-shadow contrast, 70% calm hazy depth vs 30% detailed focal platform, crisp 1px pixel edges, limited 80-color olive/amber/ink palette, NO airbrush blur.
    ```
-4. **范例 C — 森林神社 / 遗迹地牢（Forest Shrine / Dungeon）**：
+4. **3/4 俯视通用模板（3/4 Top-Down RPG — 适用于可自由行走探索的城镇/关卡）**：
    ```text
-   An ancient mossy forest shrine clearing with carved stone steps, torii gate, sunlit canopy trees, stone lanterns with warm firelight, and a shallow stepping-stone brook; fine 32-bit hi-bit pixel art (640x360 crisp pixel density), 16:9 widescreen, wide establishing 3/4 top-down orthographic view (~30 deg pitch), small detailed scale (gate pillar ~1/5, character ~1/10 of frame), fine leaf clusters and stone carvings, crisp 1px pixel edges, NO chunky 8-bit blocks, NO painterly blur.
+   [Scene subject, architecture, terrain, and time-of-day mood], fine 32-bit hi-bit pixel art (640x360 crisp pixel density), 16:9 widescreen, wide establishing shot in clean 3/4 top-down orthographic camera (~30 deg pitch, NO fish-eye), subtle dark foreground foliage/eave framing at corners, 70% calm readable walkable ground/water vs 30% rich landmark detail, small detailed scale where a doorway or villager is ~1/10 of frame height, 5 clear depth layers, clear directional key light + deep unified shadows + 3 to 5 distinct glowing light sources (warm windows/lanterns/neon signs), crisp 1px pixel edges, clean limited palette (<= 140 colors), NO busy noisy cobblestones everywhere, NO chunky 8-bit/16-bit blocks, NO blurry oil painting, NO UI or text overlays.
+   ```
+5. **范例 A — 水车磨坊 / 江南古镇 / 田园村落（Pastoral Mill / Village）**：
+   ```text
+   A serene twilight pixel-art watermill village beside a clear winding stream with an arched stone bridge, wooden waterwheel, timber-and-plaster mill house, weeping willow and roadside reeds, warm amber glowing windows and lantern reflections on dark evening water, sunset-to-blue-hour sky over distant misty mountains, dark willow branches framing upper corners; fine 32-bit hi-bit pixel art (640x360 crisp pixel density), 16:9 widescreen, 3/4 top-down orthographic view (~30 deg pitch), small detailed scale (doorway ~1/10 of frame height), crisp 1px edges, strong twilight shadow contrast, NO busy clutter, NO painterly blur, NO fish-eye.
+   ```
+6. **范例 B — 赛博朋克霓虹雨夜小巷（Cyberpunk Rainy Alley）**：
+   ```text
+   A moody nocturnal cyberpunk backstreet alley with dark wet asphalt puddles vividly reflecting cyan and magenta neon signs, noodle stall, overhead cables, fire escapes, and hazy distant megastructure skyline, dark foreground pipes framing edges; fine 32-bit hi-bit pixel art (640x360 crisp pixel density), 16:9 widescreen, side-angled or 3/4 orthographic view, crisp pixel brickwork and legible neon strokes, deep dark ink ambient base with focused emissive signage, NO chunky 8-bit blocks, NO soft airbrush bloom, NO 3D render blur, NO fish-eye.
+   ```
+7. **范例 C — 森林神社 / 遗迹地牢（Forest Shrine / Dungeon）**：
+   ```text
+   An ancient mossy forest shrine clearing with carved stone steps, torii gate, diagonal sunbeams through canopy trees, stone lanterns with warm firelight, shallow stepping-stone brook, and dark foreground tree trunks/ferns framing outer edges; fine 32-bit hi-bit pixel art (640x360 crisp pixel density), 16:9 widescreen, 3/4 top-down orthographic or deep side-view, fine leaf clusters and stone carvings, crisp 1px pixel edges, strong key-vs-shadow separation, NO chunky 8-bit blocks, NO painterly blur.
    ```
 
 ---

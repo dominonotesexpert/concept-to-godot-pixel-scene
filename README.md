@@ -1,15 +1,16 @@
 <div align="center">
 
-# concept-to-godot-pixel-scene
+# concept-to-godot-pixel-scene (v4.0)
 
-**Turn a single concept art image into a live, editable 2D pixel-art Godot 4.3+ game scene — with ~0px rest fidelity, GPU wind trees, 6-step water ripples, dynamic lights, and day/night world color themes.**
+**Turn a single concept art image into a living, cinematic, editable 2D pixel-art Godot 4.3+ game scene — with ~0px rest fidelity, high-contrast cinematic LUTs, soft window pools + 2D cast shadows + pixel bloom, volumetric god rays, wet puddle reflections, living ecosystem motion, GPU wind trees, and 6-step water ripples.**
 
+[![Release: v4.0.0](https://img.shields.io/badge/Version-v4.0.0-f59e0b.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg)](LICENSE)
 [![Godot 4.3+](https://img.shields.io/badge/Godot-4.3%2B%20(Tested%204.7.2)-478cbf.svg)](https://godotengine.org/)
 [![Python 3.10+ Pillow](https://img.shields.io/badge/Python-3.10%2B%20%2B%20Pillow-3776ab.svg)](https://python-pillow.org/)
 [![Claude Code & Codex Desktop](https://img.shields.io/badge/Agents-Claude%20Code%20%7C%20Codex%20Desktop-a855f7.svg)](#quick-start-codex-desktop-vs-claude-code)
 
-**English** | [简体中文](README_CN.md)
+**English** | [简体中文](README_CN.md) | [Changelog (v4.0.0)](CHANGELOG.md)
 
 <br/>
 
@@ -37,8 +38,8 @@ Turning static concept art into a **real, playable, editor-ready** 2D pixel-art 
 
 **`concept-to-godot-pixel-scene`** solves this with a strict **Agent + Deterministic Python Toolkit + Godot 4 Recipe** split:
 - The **Coding Agent** (Codex Desktop / Claude Code / Antigravity) handles scene understanding, dual-mask planning, Godot `.tscn` assembly, and visual QA.
-- **12 pure Python 3.10+ & Pillow scripts (`scripts/`)** lock exact math: pixel-grid gating, OKLab palette locking (`<= 256` colors), `0 px` outside-mask stitching, `0`-pinhole object extraction, tight-atlas tree splitting, land-eroded water SDFs, disjoint 3-domain terrain locking, 1px-padded EDT normals, semantic LUT baking, and Godot linting.
-- **Drop-in Godot 4.3+ recipes (`recipes/godot4/`)** assemble a clean, reusable `packs/<scene_slug>/Environment.tscn` + per-object `objects/*.tscn` (with zero hardcoded player/HUD) plus an optional `scenes/PlayableDemo.tscn`.
+- **16 pure Python 3.10+ & Pillow scripts (`scripts/`)** lock exact math & QA: pixel-grid gating, OKLab palette locking (`<= 256` colors), `0 px` outside-mask stitching, `0`-pinhole object extraction, tight-atlas tree splitting, land-eroded water SDFs, disjoint 3-domain terrain locking, 1px-padded EDT normals, standard & cinematic semantic LUT baking, Godot linting, iterative visual look-rounds (`qa_round.py`), on-demand reference routing (`ref_route.py`), and pixel-crisp video/GIF encoding (`record_pixel_video.py`).
+- **34 drop-in Godot 4.3+ recipes (`recipes/godot4/`)** assemble a clean, reusable `packs/<scene_slug>/Environment.tscn` + per-object `objects/*.tscn` (with zero hardcoded player/HUD) plus v4.0 cinematic shaders, living ecosystem motion scripts, and an optional `scenes/PlayableDemo.tscn`.
 
 ---
 
@@ -115,6 +116,52 @@ Claude Code CLI does not have a built-in image generator, so Phase 2 background 
 
 ---
 
+## Copy-Paste Prompt Templates (Drop Your Concept Image & Go!)
+
+Put your concept image (e.g., `concept.png`) inside an empty project folder, open that folder in **Codex Desktop** or **Claude Code**, and paste one of the templates below.
+
+### Template 1 — Recommended: You Already Have a Concept Image (Safe 2-Step Gate)
+
+> Stops after Phase 1 so you can verify the cleaned `640×360` pixel master before spending 30–40 min on full scene generation.
+
+```text
+Use the `concept-to-godot-pixel-scene` skill on `./concept.png` in this workspace.
+
+Environment:
+- Mode: host_native (Codex Desktop built-in image tools, zero API key)
+  [If using Claude Code, replace this line with: Mode: BYOK REST using ./.env.local]
+- Python (with Pillow): python3   [or your .venv/bin/python path]
+- Godot 4 binary: /Applications/Godot.app/Contents/MacOS/Godot   [or godot4]
+- Target tier: 640x360 (16:9)
+
+Step 1 (Phase 1 Intake Gate — STOP for my review):
+1. Run `scripts/pixel_clean.py --input ./concept.png --check-concept --target-tier 640x360 --auto-fix-out work/approved_master.png`.
+2. If it returns CONCEPT_REJECTED because the raw AI image is high-res/blurry or lacks `pixelfixer`, install `Retro-Diffusion/pixel-art-fixer` in the active Python environment, extract the true 640x360 grid (<=160 OKLab colors), and re-run Phase 1 until CONCEPT_PASS.
+3. Show me `work/approved_master.png` and the check metrics, then WAIT for my confirmation before starting Phase 2.
+
+Step 2 (Only after I reply "OK, continue"):
+Run Phases 2–5 end-to-end (v4.0): peel major buildings/trees/tall reeds with 0px outside-mask drift, bake GPU wind trees, 6-step water ripples (0px stone wobble), high-contrast cinematic Day/Sunset/Blue Hour/Night/Dawn LUT (`--contrast-profile cinematic`) + soft window pools/dynamic lights + 3–5 living ecosystem elements (steam/swaying lanterns/rain/critters/reflections as appropriate), assemble clean drop-in `packs/<slug>/Environment.tscn` + `scenes/PlayableDemo.tscn`, and complete iterative `qa_round.py` real-GPU look-rounds through `handover`.
+```
+
+### Template 2 — One-Shot Hands-Off Prompt (After Approving `work/approved_master.png`)
+
+```text
+Approved — `work/approved_master.png` looks great! Please continue Phases 2–5 end-to-end with `concept-to-godot-pixel-scene`:
+- Peel all foreground buildings, hero trees, and riverbank/plaza reeds with dual-mask 0px outside drift (0 pinholes).
+- Wire GPU wind trees, 6-step water ripples (0px stone/road wobble), continuous 5-state Day/Sunset/Blue Hour/Night/Dawn LUT, dynamic point lights + switchable lamps/windows, and walkable terrain/bridges.
+- Deliver clean drop-in `packs/<slug>/Environment.tscn` (no hardcoded player/HUD), `HOST_INTEGRATION.md`, and `scenes/PlayableDemo.tscn`, then pass Godot 4 real-GPU QA and static lint.
+```
+
+### Template 3 — Starting From Scratch (Generate Concept Art + Build Scene)
+
+```text
+Use `concept-to-godot-pixel-scene` in this workspace (Codex Desktop `host_native` mode / or Claude Code BYOK `.env.local`).
+First, generate a 16:9 pixel-art concept image of [DESCRIBE YOUR SCENE, e.g. "a cozy twilight European canal plaza with a clocktower guildhouse, oak & cherry blossom trees, stone arch bridge, and quiet empty cobblestones with NO crowds blocking doorways"], save it as `./concept.png`, and immediately run Phase 1 `pixel_clean.py --check-concept --target-tier 640x360 --auto-fix-out work/approved_master.png` (using `pixelfixer` if needed).
+Show me the approved 640x360 master image and check results first — wait for my "OK" before starting Phase 2–5.
+```
+
+---
+
 ## Important Tips & Gotchas Before You Run
 
 1. **AI Concept Art Is Rarely True `640×360` — How to Fix It in 30 Seconds (Phase 1 Gate)**:
@@ -149,15 +196,23 @@ Claude Code CLI does not have a built-in image generator, so Phase 2 background 
 | `edt_normal.py` | 1px-padded exact Felzenszwalb 2D EDT outline normal map baker |
 | `water_sdf.py` | Plate-refined liquid `shore_sdf.png` baker (`--refine-plate --erode-px 1 --debug-overlay`) for `0 px` bank-stone flicker |
 | `terrain_motion_masks.py` | Disjoint 3-domain partitioner (`HARD_LOCKED` / `OPEN_WATER` / `GROUND_FOLIAGE`) + padded tall-grass/reed clump peeler (`peel-clump --pad-x 4`) |
-| `lut_builder.py` | 8-role × 5-mood OKLab semantic LUT (`P × 40`, hot-swappable themes) & multi-role / 8-slot independent emissive `RGBA8` index baker |
+| `lut_builder.py` | 8-role × 5-mood OKLab semantic LUT (`P × 40`, `--contrast-profile standard\|cinematic` + hot-swappable `cinematic_noir` / `rainy_neon` / `amber_hearth` themes) & multi-role / 8-slot independent emissive `RGBA8` index baker |
 | `contact_sheet.py` | 4× zoom magenta/cyan pinhole sheet, false-color clump review, and A/B diff heatmap |
-| `check_godot_project.py` | Godot 4.3+ static lint (sway padding, `1:1` single-screen zoom, zero secret leaks), `TileMapLayer` encoder, clean host `install-pack`, Tier-2 GPU QA runner, and `verify-acceptance` gate |
+| `check_godot_project.py` | Godot 4.3+ static lint (sway padding, `1:1` single-screen zoom, zero secret leaks, `ref_route.py` hints), `TileMapLayer` encoder, clean host `install-pack`, Tier-2 GPU QA runner (`--sweep`), and `verify-acceptance` gate |
+| `qa_round.py` | v4.0 iterative visual look-round engine: generates `rNN/sheet.png` + `vs-prev.png`, measures perceptual value structure & 16×9 GPU `motion_cover`, separates `GATE` vs `ADVICE`, logs notes in `ROUND_LOG.md`, and enforces `handover` |
+| `ref_route.py` | v4.0 on-demand scene-kind & phase reference router (keeps agent context tight and maps lint/QA warnings to exact `references/*.md` sections) |
+| `record_pixel_video.py` | v4.0 even-integer-upscale (`×2`/`×4`) / `yuv444p` pixel-crisp MP4 & GIF showcase encoder with loop seam (`SEAM_EXACT`/`SEAM_OK`) & stepped cadence (`CADENCE_OK`) validation |
+
+### v4.0 Cinematic Atmosphere & Living Ecosystem Recipes (`recipes/godot4/`)
+- **Lighting & Post-Grade**: Soft flat-topped window light pools (`soft = true`), elliptical pool `aspect`, 10-step 2D occluder cast shadows (`occluder_texture`), warm GI bounce spill, stepped flicker (`world_light_manager.gd`), and quantized pixel bloom + framing grade (`pixel_bloom_grade.gdshader`).
+- **Atmosphere & Reflections**: Stepped pixel volumetric god rays / searchlights / train headlight cones (`volumetric_light_shaft.gdshader`), live screen-mirror wet puddles with expanding pixel raindrop rings (`puddle_reflection.gdshader`), and rigid per-plane depth haze (`depth_haze_band.gdshader`).
+- **Living Ecosystem**: Connected tapering pixel steam (`coherent_steam.gd`), second-order damped pendulum hanging lanterns with synchronized lights (`hanging_sway_prop.gd`), catenary wave cloth laundry/banners (`wave_cloth_line.gd`), dual-depth rain with splashes + light-bound dust motes (`ambient_weather_rain.gd`), perched/flying bird flocks & fish schools (`ambient_critters.gd`), and periodic loop-aligned transit movers (`transit_mover.gd`).
 
 ---
 
 ## Offline Verification Suite (`$0` API Spend)
 
-Run all 14 offline unit tests (covering BYOK mocks, `host_native` zero-key handoff, `chroma-clean`, `0 px` stitching, `tree_split` 100% rest parity, EDT normal symmetry, `Q_fixed` zero-light safety, water bank refinement, 3-domain isolation, two-stage intake auto-fix, and Godot host drop-in):
+Run all 18 offline unit tests (covering BYOK mocks, `host_native` zero-key handoff, `chroma-clean`, `0 px` stitching, `tree_split` 100% rest parity, EDT normal symmetry, `Q_fixed` zero-light safety, water bank refinement, 3-domain isolation, two-stage intake auto-fix, Godot host drop-in, plus v4.0 cinematic LUT contrast, `qa_round.py` look-rounds & handover gate, `ref_route.py`, `record_pixel_video.py`, and full v4.0 shader lint):
 
 ```bash
 python3 tests/test_toolkit.py
@@ -169,15 +224,16 @@ python3 tests/test_toolkit.py
 
 ```text
 concept-to-godot-pixel-scene/
-├── SKILL.md                        # Agent 5-phase SOP & rules
+├── SKILL.md                        # Agent 5-phase v4.0 Cinematic & Living Worlds SOP
+├── CHANGELOG.md                    # Release history (v4.0.0, v3.2.1, v3.2.0)
 ├── README.md / README_CN.md        # English & Chinese documentation
 ├── provider_config.example.json    # host_native + OpenAI / Gemini / custom gateway template
-├── scripts/                        # 12 pure Python 3.10+ & Pillow deterministic CLI tools
-├── recipes/godot4/                 # Hardened .gdshaderinc, .gdshader, and .gd building blocks
-├── references/                     # Intake gate, Godot architecture, QA pitfalls & lighting rules
+├── scripts/                        # 16 pure Python 3.10+ & Pillow deterministic CLI tools
+├── recipes/godot4/                 # 34 hardened .gdshaderinc, .gdshader & .gd building blocks
+├── references/                     # Intake gate, Godot architecture, QA pitfalls & lighting/life rules
 ├── assets/checkerboard_16x16.png   # Pixel-grid ruler reference for sprite-sheet locks
 ├── docs/media/                     # Real Godot 4.7.2 GPU showcase figures, GIF & launch video
-└── tests/test_toolkit.py           # 14 offline unit tests ($0 API spend)
+└── tests/test_toolkit.py           # 18 offline unit tests ($0 API spend)
 ```
 
 ## License

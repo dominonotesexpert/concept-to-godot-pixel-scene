@@ -26,6 +26,9 @@ import image_provider as ip  # noqa: E402
 import lut_builder as lb  # noqa: E402
 import pixel_clean as pc  # noqa: E402
 import plate_stitch as ps  # noqa: E402
+import qa_round as qr  # noqa: E402
+import record_pixel_video as rpv  # noqa: E402
+import ref_route as rr  # noqa: E402
 import sheet_slicer as ss  # noqa: E402
 import terrain_motion_masks as tmm  # noqa: E402
 import tree_split as ts  # noqa: E402
@@ -893,6 +896,172 @@ class TestToolkit(unittest.TestCase):
         self.assertEqual(warn_st["outside_drift_pixels"], 0)
         self.assertIn("aspect_warning", warn_st)
         self.assertGreater(warn_st["aspect_ratio_delta"], 0.10)
+
+    def test_15_cinematic_lut_contrast_and_zero_base_drift(self) -> None:
+        pal_p = self.d / "pal.json"
+        # Bright cobblestone (#b8a898), warm window (#ffbe55), cyan neon (#38f0ff), dark slate (#202834)
+        pal_p.write_text(json.dumps({"colors_hex": ["#b8a898", "#ffbe55", "#38f0ff", "#202834"]}), encoding="utf-8")
+
+        lut_std = self.d / "lut_std.png"
+        lut_cin = self.d / "lut_cin.png"
+        lut_noir = self.d / "lut_noir.png"
+
+        m_std = lb.build_semantic_lut(pal_p, lut_std, mode="sunset_base", base_state_index=1, contrast_profile="standard")
+        m_cin = lb.build_semantic_lut(pal_p, lut_cin, mode="sunset_base", base_state_index=1, contrast_profile="cinematic")
+        m_noir = lb.build_semantic_lut(
+            pal_p, lut_noir, mode="sunset_base", base_state_index=1, theme="cinematic_noir", contrast_profile="cinematic"
+        )
+        self.assertEqual(m_cin["contrast_profile"], "cinematic")
+        self.assertLess(m_cin["max_neon_hue_drift_deg"], 2.0)
+        self.assertEqual(m_noir["theme"], "cinematic_noir")
+
+        with Image.open(lut_std) as im_std, Image.open(lut_cin) as im_cin:
+            # Base state row (role=0 base_surface, state=1 sunset -> y=1) stays bit-for-bit untouched (#b8a898)
+            self.assertEqual(im_cin.getpixel((0, 1)), (0xB8, 0xA8, 0x98))
+            # Night state row (role=0 base_surface, state=3 night -> y=3): cinematic must be MUCH darker than standard!
+            std_night = im_std.getpixel((0, 3))
+            cin_night = im_cin.getpixel((0, 3))
+            std_lum = 0.2126 * std_night[0] + 0.7152 * std_night[1] + 0.0722 * std_night[2]
+            cin_lum = 0.2126 * cin_night[0] + 0.7152 * cin_night[1] + 0.0722 * cin_night[2]
+            self.assertLess(cin_lum, std_lum - 30.0)
+            # Warm emissive window (role=4, state=3 -> y=4*5+3=23) stays luminous so contrast >= 3:1!
+            em_night = im_cin.getpixel((1, 23))
+            em_lum = 0.2126 * em_night[0] + 0.7152 * em_night[1] + 0.0722 * em_night[2]
+            self.assertGreater(em_lum / max(1.0, cin_lum), 2.8)
+
+    def test_16_qa_round_value_motion_vsprev_and_handover_gate(self) -> None:
+        rounds_dir = self.d / "rounds"
+        master = self.d / "master.png"
+        # Construct rich 160x90 dark-framed cinematic frame with warm focal glow
+        f1 = Image.new("RGB", (160, 90), (24, 34, 48))
+        d1 = ImageDraw.Draw(f1)
+        d1.rectangle([0, 0, 20, 89], fill=(8, 10, 14))       # Dark foreground framing
+        d1.rectangle([55, 32, 105, 62], fill=(185, 130, 70)) # Focal stall
+        d1.rectangle([70, 40, 90, 52], fill=(248, 215, 135)) # Warm interior
+        f1.save(master)
+
+        # Round 1: hard-locked stone pixel moves + almost frozen scene -> MUST trigger GATE blockers & refuse handover!
+        hard_mask = Image.new("L", (160, 90), 0)
+        ImageDraw.Draw(hard_mask).rectangle([0, 0, 20, 89], fill=255)
+        hard_mask_p = self.d / "hard_mask.png"
+        hard_mask.save(hard_mask_p)
+
+        m_bad_dir = self.d / "motion_bad"
+        m_bad_dir.mkdir()
+        f1.save(m_bad_dir / "qa_motion_00.png")
+        f1_bad = f1.copy()
+        ImageDraw.Draw(f1_bad).rectangle([4, 4, 10, 10], fill=(120, 120, 140))  # Moves inside HARD_LOCKED!
+        f1_bad.save(m_bad_dir / "qa_motion_01.png")
+
+        r1 = qr.run_look_round(
+            frame_path=master,
+            rounds_dir=rounds_dir,
+            master_path=master,
+            motion_frame_paths=sorted(m_bad_dir.glob("qa_motion_*.png")),
+            hard_mask_path=hard_mask_p,
+            mood="night",
+        )
+        self.assertEqual(r1["round"], 1)
+        self.assertEqual(r1["verdict"], "NOT_DONE")
+        gate_ids = {g["id"] for g in r1["gates_open"]}
+        self.assertIn("hard_locked_wobble", gate_ids)
+        self.assertIn("low_motion_cover", gate_ids)
+        self.assertTrue(Path(r1["sheet"]).is_file())
+
+        ho_refused = qr.check_handover(rounds_dir)
+        self.assertEqual(ho_refused["status"], "HAND OVER REFUSED")
+
+        # Round 2: 0 px hard-locked movement + broad rain/puddle/steam motion across screen -> vs-prev + HAND OVER: OK!
+        m_good_dir = self.d / "motion_good"
+        m_good_dir.mkdir()
+        f1.save(m_good_dir / "qa_motion_00.png")
+        f2 = f1.copy()
+        d2 = ImageDraw.Draw(f2)
+        for rx in range(26, 156, 14):
+            for ry in range(6, 84, 12):
+                d2.rectangle([rx, ry, rx + 2, ry + 5], fill=(130, 170, 195))
+        f2.save(m_good_dir / "qa_motion_01.png")
+
+        r2 = qr.run_look_round(
+            frame_path=m_good_dir / "qa_motion_01.png",
+            rounds_dir=rounds_dir,
+            master_path=master,
+            motion_frame_paths=sorted(m_good_dir.glob("qa_motion_*.png")),
+            hard_mask_path=hard_mask_p,
+            mood="night",
+        )
+        self.assertEqual(r2["round"], 2)
+        self.assertEqual(r2["verdict"], "READY_FOR_HANDOVER")
+        self.assertEqual(r2["motion_cover"]["hard_locked_moving_px"], 0)
+        self.assertGreater(r2["motion_cover"]["tile_cover_pct"], 40.0)
+        self.assertTrue(r2["vs_prev"] and Path(r2["vs_prev"]).is_file())
+
+        # Still refused until note is recorded (or --early)
+        self.assertEqual(qr.check_handover(rounds_dir)["status"], "HAND OVER REFUSED")
+        qr.record_round_notes(rounds_dir, ["Fixed hard stone lock and added layered rain & puddle reflections"])
+        ho_ok = qr.check_handover(rounds_dir)
+        self.assertEqual(ho_ok["status"], "HAND OVER: OK")
+        self.assertTrue(Path(ho_ok["handover_file"]).is_file())
+
+    def test_17_ref_route_and_record_pixel_video_checks(self) -> None:
+        # Reference router covers all 5 scene kinds and extracts v4.0 sections cleanly
+        for kind in ("cinematic_sideview", "topdown_village", "cyberpunk_rain", "interior_dungeon", "pure_nature"):
+            txt = rr.format_route(kind)
+            self.assertIn(f"ROUTE: {kind}", txt)
+        title4, body4 = rr.get_section("04", "4")
+        self.assertIn("Living Ecosystem", title4)
+        self.assertIn("volumetric_light_shaft.gdshader", body4)
+        title3, body3 = rr.get_section("03", "4")
+        self.assertIn("Not seen", body3)
+
+        # Video encoder even-upscale rule + loop seam & cadence validator
+        self.assertEqual(rpv.choose_even_upscale(480, 270, 1920), 4)
+        self.assertEqual(rpv.choose_even_upscale(640, 360, 1920), 2)
+        self.assertEqual(rpv.choose_even_upscale(640, 360, 2560), 4)
+
+        seq_dir = self.d / "seq"
+        seq_dir.mkdir()
+        # Even 2-frame stepped loop where frame 0 == frame 6 (SEAM_EXACT + CADENCE_OK)
+        for idx, offset in enumerate([0, 0, 12, 12, 24, 24, 0]):
+            im = Image.new("RGB", (64, 36), (12, 18, 28))
+            ImageDraw.Draw(im).rectangle([8 + offset, 10, 20 + offset, 26], fill=(230, 180, 90))
+            im.save(seq_dir / f"f_{idx:04d}.png")
+        chk = rpv.encode_pixel_video(seq_dir, "f_*.png", self.d / "out.mp4", check_only=True)
+        self.assertEqual(chk["status"], "CHECK_ONLY")
+        self.assertEqual(chk["analysis"]["seam_verdict"], "SEAM_EXACT")
+        self.assertEqual(chk["analysis"]["cadence_verdict"], "CADENCE_OK")
+
+    def test_18_v4_cinematic_godot_recipes_static_lint(self) -> None:
+        proj = self.d / "v4_proj"
+        sh_dir = proj / "shaders"
+        core_dir = sh_dir / "core"
+        sc_dir = proj / "scripts"
+        core_dir.mkdir(parents=True)
+        sc_dir.mkdir(parents=True)
+
+        # Copy ALL shaders & scripts from recipes/godot4/
+        src_recipes = ROOT / "recipes" / "godot4"
+        for sf in (src_recipes / "shaders").rglob("*.gdshader*"):
+            rel = sf.relative_to(src_recipes / "shaders")
+            dst = sh_dir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(sf.read_text(encoding="utf-8"), encoding="utf-8")
+        for gdf in (src_recipes / "scripts").glob("*.gd"):
+            (sc_dir / gdf.name).write_text(gdf.read_text(encoding="utf-8"), encoding="utf-8")
+
+        (proj / "project.godot").write_text(
+            "[application]\nconfig/name=\"v4_lint_test\"\n"
+            "[rendering]\ntextures/canvas_textures/default_texture_filter=0\n"
+            "2d/snap/snap_2d_transforms_to_pixel=true\nviewport/hdr_2d=false\n"
+            "[shader_globals]\n"
+            "world_mood_time={\"type\":\"float\",\"value\":1.0}\n"
+            "wind_time={\"type\":\"float\",\"value\":0.0}\n"
+            "world_emissive_bits={\"type\":\"int\",\"value\":255}\n",
+            encoding="utf-8",
+        )
+        res = cgp.lint_godot_project(proj)
+        self.assertEqual(res["status"], "PASS", msg=f"Lint errors: {res.get('errors')}")
+        self.assertGreaterEqual(res["checks"]["shaders_checked"], 13)
 
 
 if __name__ == "__main__":

@@ -85,6 +85,29 @@ THEME_PRESETS: Dict[str, Dict[str, Tuple[float, float, float, float, float]]] = 
         "structure_body":   (0.93,  0.00, 0.92,  0.032, -0.046),
         "fx_atmosphere":    (0.94,  0.01, 1.04,  0.052, -0.062),
     },
+    # v4.0 High-contrast cinematic grades (deep shared ink shadows + punchy emissives!)
+    "cinematic_noir": {
+        "default":          (0.74, -0.03, 0.78, -0.018, -0.024),
+        "organic_foliage":  (0.70, -0.03, 0.82, -0.028, -0.016),
+        "liquid_reflective":(0.68, -0.03, 0.90, -0.026, -0.028),
+        "structure_body":   (0.74, -0.03, 0.72, -0.014, -0.020),
+        "accent_metal_glass":(0.78, -0.02, 0.80, -0.016, -0.026),
+        "fx_atmosphere":    (0.80, -0.01, 0.76, -0.020, -0.024),
+    },
+    "rainy_neon": {
+        "default":          (0.76, -0.02, 0.82, -0.032, -0.032),
+        "organic_foliage":  (0.72, -0.03, 0.84, -0.038, -0.020),
+        "liquid_reflective":(0.70, -0.03, 0.96, -0.042, -0.036),
+        "structure_body":   (0.76, -0.02, 0.76, -0.024, -0.026),
+        "fx_atmosphere":    (0.80, -0.01, 0.82, -0.032, -0.034),
+    },
+    "amber_hearth": {
+        "default":          (0.82, -0.02, 0.92,  0.014,  0.010),
+        "organic_foliage":  (0.78, -0.02, 0.86, -0.010,  0.004),
+        "liquid_reflective":(0.80, -0.02, 0.96,  0.018,  0.016),
+        "structure_body":   (0.84, -0.02, 0.90,  0.016,  0.014),
+        "fx_atmosphere":    (0.88, -0.01, 0.96,  0.026,  0.024),
+    },
 }
 
 
@@ -137,11 +160,13 @@ def _transform_oklab(
     role: str,
     state_name: str,
     is_base_state: bool,
+    contrast_profile: str = "standard",
 ) -> Tuple[int, int, int]:
     if is_base_state:
         return rgb
 
     L, a, b = rgb_to_oklab(rgb)
+    cinematic = (contrast_profile == "cinematic")
 
     # Role 5: preserve-hue emissive neon (gamut-safe constant-hue ray -> |Δhue| < 2 deg!)
     if role == "emissive_neon_cool":
@@ -169,6 +194,11 @@ def _transform_oklab(
     # Role 4: warm emissives (windows, lanterns, sunset sun) stay bright warm gold at dusk/night
     if role == "emissive_warm":
         if state_name in ("blue_hour", "night", "cyber_night", "heavy_rain_night", "emergency_dark"):
+            if cinematic:
+                L2 = max(0.76, min(0.98, 0.68 + 0.30 * L))
+                a2 = 0.060 + 0.32 * a
+                b2 = 0.155 + 0.32 * b
+                return oklab_to_rgb(L2, a2, b2)
             L2 = max(0.72, min(0.97, 0.62 + 0.36 * L))
             a2 = 0.055 + 0.35 * a
             b2 = 0.145 + 0.35 * b
@@ -202,6 +232,15 @@ def _transform_oklab(
         return oklab_to_rgb(0.05 + 0.84 * L, a * 0.85 + warm_a, b * 0.85 + warm_b)
 
     if state_name == "blue_hour":
+        if cinematic:
+            Lc = pow(max(0.0, L), 1.12)
+            if role == "organic_foliage":
+                return oklab_to_rgb(0.05 + 0.46 * Lc, a * 0.52 - 0.024, b * 0.48 - 0.052)
+            if role == "liquid_reflective":
+                return oklab_to_rgb(0.04 + 0.50 * Lc, a * 0.50 - 0.022, b * 0.50 - 0.066)
+            if role == "structure_body":
+                return oklab_to_rgb(0.06 + 0.48 * Lc, a * 0.48 - 0.014, b * 0.48 - 0.054)
+            return oklab_to_rgb(0.06 + 0.48 * Lc, a * 0.50 - 0.016, b * 0.50 - 0.056)
         if role == "organic_foliage":
             return oklab_to_rgb(0.10 + 0.62 * L, a * 0.60 - 0.025, b * 0.55 - 0.060)
         if role == "liquid_reflective":
@@ -213,6 +252,20 @@ def _transform_oklab(
     if state_name in ("night", "cyber_night", "heavy_rain_night", "emergency_dark"):
         # Benchmark-verified OKLab night formula specialized per semantic role
         dark_scale = 0.82 if state_name in ("heavy_rain_night", "emergency_dark") else 1.0
+        if cinematic:
+            # High-contrast cinematic night: anchor unlit ambient in deep shared cool-slate ink
+            # (L ~ 0.05..0.28) so dynamic local warm lamps, reflections, and light shafts achieve >= 3:1 contrast!
+            if role == "organic_foliage":
+                return oklab_to_rgb((0.03 + 0.27 * (max(0.0, L) ** 1.20)) * dark_scale, a * 0.44 - 0.022, b * 0.36 - 0.044)
+            if role == "liquid_reflective":
+                return oklab_to_rgb((0.03 + 0.32 * (max(0.0, L) ** 1.12)) * dark_scale, a * 0.42 - 0.020, b * 0.40 - 0.058)
+            if role == "structure_body":
+                return oklab_to_rgb((0.04 + 0.31 * (max(0.0, L) ** 1.15)) * dark_scale, a * 0.42 - 0.014, b * 0.38 - 0.048)
+            if role == "accent_metal_glass":
+                return oklab_to_rgb((0.05 + 0.36 * (max(0.0, L) ** 1.10)) * dark_scale, a * 0.48 - 0.020, b * 0.44 - 0.056)
+            if role == "fx_atmosphere":
+                return oklab_to_rgb((0.04 + 0.30 * (max(0.0, L) ** 1.10)) * dark_scale, a * 0.40 - 0.018, b * 0.36 - 0.058)
+            return oklab_to_rgb((0.04 + 0.29 * (max(0.0, L) ** 1.18)) * dark_scale, a * 0.42 - 0.018, b * 0.38 - 0.050)
         if role == "organic_foliage":
             return oklab_to_rgb((0.10 + 0.44 * L) * dark_scale, a * 0.48 - 0.024, b * 0.42 - 0.072)
         if role == "liquid_reflective":
@@ -251,6 +304,7 @@ def build_semantic_lut(
     meta_out: Optional[Path] = None,
     theme: str = "classic_blue",
     theme_config: Optional[Path] = None,
+    contrast_profile: str = "standard",
 ) -> dict:
     pdata = json.loads(palette_path.read_text(encoding="utf-8"))
     hex_list = pdata["colors_hex"] if isinstance(pdata, dict) else list(pdata)
@@ -278,14 +332,20 @@ def build_semantic_lut(
     lut = Image.new("RGB", (P, len(ROLES) * 5))
     lut_px = lut.load()
 
+    if contrast_profile not in ("standard", "cinematic"):
+        raise ValueError(f"Unknown contrast_profile `{contrast_profile}` (expected standard|cinematic).")
+
     max_neon_hue_drift_deg = 0.0
     for r_idx, role in enumerate(ROLES):
         for s_idx, sname in enumerate(states):
             row_y = r_idx * 5 + s_idx
             is_base = (s_idx == base_state_index)
             for col, rgb in enumerate(pal_rgb):
-                out_rgb = _transform_oklab(rgb, role, sname, is_base)
-                if theme_rules:
+                out_rgb = _transform_oklab(rgb, role, sname, is_base, contrast_profile=contrast_profile)
+                if theme_rules and not is_base:
+                    out_rgb = _apply_theme_oklab(out_rgb, role, theme_rules)
+                elif theme_rules and theme not in ("classic_blue",):
+                    # Preserve historical behavior: theme swaps grade all states when explicitly applied
                     out_rgb = _apply_theme_oklab(out_rgb, role, theme_rules)
                 lut_px[col, row_y] = out_rgb
                 if role == "emissive_neon_cool" and not is_base:
@@ -308,6 +368,7 @@ def build_semantic_lut(
         "roles": ROLES,
         "states": states,
         "theme": theme_label,
+        "contrast_profile": contrast_profile,
         "base_state_index": base_state_index,
         "max_neon_hue_drift_deg": round(max_neon_hue_drift_deg, 3),
         "output": str(out_png),
@@ -496,6 +557,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_lut.add_argument("--mode", choices=sorted(MOOD_PRESETS.keys()), default="daylight_base")
     p_lut.add_argument("--base-state-index", type=int, default=None)
     p_lut.add_argument("--theme", choices=sorted(THEME_PRESETS.keys()), default="classic_blue")
+    p_lut.add_argument("--contrast-profile", choices=["standard", "cinematic"], default="standard", help="standard preserves v3.2 night brightness; cinematic deepens unlit night shadows for >=3:1 lamp/reflection contrast")
     p_lut.add_argument("--theme-config", type=Path, default=None, help="Optional custom JSON mapping role -> [L_mul, L_add, chroma_mul, a_shift, b_shift]")
     p_lut.add_argument("--meta-out", type=Path, default=None)
 
@@ -539,6 +601,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             meta_out=args.meta_out,
             theme=args.theme,
             theme_config=args.theme_config,
+            contrast_profile=args.contrast_profile,
         )
     elif args.cmd == "bake-index":
         parsed_role_masks: List[Tuple[str, Path]] = []

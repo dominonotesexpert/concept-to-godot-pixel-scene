@@ -115,3 +115,48 @@ python3 scripts/check_godot_project.py verify-acceptance --contract work/accepta
   - `verify-acceptance` fails if any item remains `PENDING` or `FAIL`, if any `PROVEN` item points to a missing `proof_path`, or if `1080p` / `1440p` checks are omitted.
   - When `GODOT_BIN` is absent on the host machine, runtime-only items MUST be marked `UNMEASURABLE` (never fabricated as `PROVEN`).
   - Keep 2.5D (`Node3D` + `Sprite3D`) strictly `DEFERRED` unless a concrete scene explicitly asks for real 3D perspective or depth camera movement.
+
+---
+
+## 4. Iterative Visual Look-Rounds (`qa_round.py`), GATE vs ADVICE & Blind-Spot Checklist (`Not seen`)
+
+Passing static lint and rest-frame `0 px` diff proves **engineering correctness**, NOT **cinematic beauty**. Never hand over on the very first build that boots cleanly! Run iterative visual look-rounds:
+
+```bash
+# 1. Capture live GPU frames (includes qa_motion_00..05.png + optional --sweep lighting grid!)
+"$GODOT_BIN" --path "$PROJ" --rendering-method gl_compatibility --script res://scripts/qa_capture_runner.gd -- --sweep
+
+# 2. Run one look round (generates rNN/sheet.png, rNN/vs-prev.png, ROUND_LOG.md, and == NEXT ==)
+python3 scripts/qa_round.py run \
+  --frame "$PROJ/qa_gpu_captures/gl_compatibility/qa_gpu_alt_night.png" \
+  --master work/approved_master.png \
+  --motion-dir "$PROJ/qa_gpu_captures/gl_compatibility" \
+  --hard-mask work/hard_locked_mask.png \
+  --mood night \
+  --dir qa/rounds
+
+# 3. Visually inspect sheet.png & vs-prev.png, log the top 1..3 visual improvements:
+python3 scripts/qa_round.py note --dir qa/rounds \
+  "Night plaza too pale -> switched LUT to --contrast-profile cinematic" \
+  "Upper sky static -> added ambient_critters sky_flock + drifting clouds"
+
+# 4. Only hand over once all GATEs clear and vs-prev confirms improvement:
+python3 scripts/qa_round.py handover --dir qa/rounds
+```
+
+### GATE (Blocks Handover) vs ADVICE (Never Falsely Blocks Genre Choices)
+- **`GATE` (Hard Blockers)**:
+  - `hard_locked_wobble`: Any pixel inside `HARD_LOCKED` moving across `qa_motion_*.png` (`> 0 px`).
+  - `flat_dynamic_range`: Frame `p95 - p5 < 0.24` (washed-out flat image).
+  - `blown_highlights`: Saturated hot highlights `> 8.0%` of frame.
+  - `low_motion_cover`: Less than `20%` of 16×9 screen tiles moving across `qa_motion_*.png` (scene reads frozen; add volumetric/weather/steam/lantern/critter/transit/reflection kits).
+- **`ADVICE` (Diagnostic Only — Judge by Eye)**:
+  - `night_too_bright`, `hot_highlights_high`, `speckle_isolated_px`, `large_flat_share`, `static_screen_bands`, `palette_drift` (expected when pixel bloom or additive light shafts run!), `high_master_divergence` (expected when evaluating night mood vs daylight master).
+
+### `Not seen` — Blind Spots Automated Checks Cannot Catch (MUST Verify by Eye at 1× & 4×!)
+1. **Healed Masonry / Horizon Perspective Distortion**: `plate_stitch.py` proves `0 px` drift *outside* `inpaint_mask`, NOT that newly painted bricks/bridges *inside* the mask match perspective cleanly. Always inspect moved-object captures!
+2. **1px Peeling Color Fringes & Background Halos**: Binary alpha passes lint even if a tree edge retained 1 px of bright sky fringe. Inspect `contact_sheet.py pinhole` over both `#ff00ff` and `#00ffff`!
+3. **Mid-Transition LUT Mud**: Checking only `mood_time = 0.0` and `3.0` misses ugly grey-beige interpolation at `mood_time = 1.5` or `2.5` if `blue_hour` was skipped.
+4. **Unmotivated / Noisy Motion**: `motion_cover` can pass 60% from ugly random full-screen static noise or misplaced rain falling indoors! Visually verify every moving pixel belongs to a physically motivated weather, water, foliage, light, or narrative element.
+5. **Unnatural Steam/Light Overlap**: Verify `volumetric_light_shaft.gdshader` beams respect roofs/openings (don't shine straight through solid stone walls!) and `puddle_reflection.gdshader` stays strictly inside wet ground contours.
+6. **Odd-Scale Video Smearing**: Always export showcase MP4s via `scripts/record_pixel_video.py` (even integer upscale `×2`/`×4` or `--pix-fmt yuv444p` + `SEAM_OK`/`CADENCE_OK` verification).

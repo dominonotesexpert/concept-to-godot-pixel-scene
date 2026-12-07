@@ -56,7 +56,16 @@ func _run_suite() -> void:
 		wc.set_mood_time(float(wc.base_state_index))
 	await _capture("qa_gpu_rest_base.png")
 
-	# 1b. Active-wind frame at same rest camera (proves all 7 trees + terrain foliage + water move!)
+	# 1b. Active-wind multi-frame motion sequence (for qa_round.py real GPU motion_cover & 3-domain proof!)
+	var motion_times: Array[float] = [0.0, 0.6, 1.2, 1.8, 2.4, 3.0]
+	for mi in range(motion_times.size()):
+		if root.has_node("/root/Wind"):
+			root.get_node("/root/Wind").set_frozen_time(motion_times[mi])
+		for _f in range(3):
+			await process_frame
+		await _capture("qa_motion_%02d.png" % mi)
+
+	# Compatibility alias for v3.2 qa_gpu_wind_active.png
 	if root.has_node("/root/Wind"):
 		var w = root.get_node("/root/Wind")
 		w.enabled = true
@@ -80,6 +89,22 @@ func _run_suite() -> void:
 	for _i in range(3):
 		await process_frame
 	await _capture("qa_gpu_alt_night.png")
+
+	# 2a. Optional lighting parameter sweep (--sweep) on night mood via WorldLightManager
+	if ("--sweep" in OS.get_cmdline_args()) or ("--sweep" in OS.get_cmdline_user_args()):
+		var lm := get_first_node_in_group("world_light_manager")
+		if lm != null and lm.has_method("apply_sweep_override"):
+			var variants: Array[Dictionary] = [
+				{"name": "qa_sweep_exp08.png", "exposure": 0.80, "gi_bounce_strength": 0.25},
+				{"name": "qa_sweep_exp12.png", "exposure": 1.20, "gi_bounce_strength": 0.45},
+				{"name": "qa_sweep_gi08.png",  "exposure": 1.15, "gi_bounce_strength": 0.80},
+			]
+			for v in variants:
+				lm.apply_sweep_override(v)
+				for _j in range(3):
+					await process_frame
+				await _capture(str(v["name"]))
+			lm.apply_sweep_override({"exposure": 1.0, "gi_bounce_strength": 0.35})
 
 	# 2b. World Color Management System Proof: hot-swap themes + independent window slot toggle!
 	if root.has_node("/root/WorldColor"):

@@ -118,6 +118,13 @@ def detect_pixel_grid(im: Image.Image) -> dict:
 
     px_pitch, px_phase, conf_x = _estimate_axis_pitch(h_lines, w)
     py_pitch, py_phase, conf_y = _estimate_axis_pitch(v_lines, h)
+    # Pixel art uses square pixels: reject extreme non-square architectural harmonics
+    # (e.g. horizontal brick mortar lines causing py=19.5 while px=1.0 -> bogus 1376x39!).
+    if max(px_pitch, py_pitch) / max(1.0, min(px_pitch, py_pitch)) > 2.2:
+        if px_pitch <= py_pitch and conf_y < 2.6:
+            py_pitch, py_phase = px_pitch, px_phase
+        elif py_pitch < px_pitch and conf_x < 2.6:
+            px_pitch, px_phase = py_pitch, py_phase
     # Use consistent square pixel pitch when both axes agree closely
     if abs(px_pitch - py_pitch) <= 1.0 and px_pitch > 1.0 and py_pitch > 1.0:
         avg = round((px_pitch + py_pitch) * 0.5 * 2.0) / 2.0

@@ -14,6 +14,8 @@ uniform float foliage_wind_amp_px = 1.0;
 uniform float foliage_wind_fps = 5.0;
 uniform float foliage_gust_speed = 1.35;
 uniform float foliage_wind_bias = 0.35;
+// Flat water catches soft specular sheen rather than hard radial diffuse point-light discs (role == 2)
+uniform float water_diffuse_light_scale = 0.32;
 
 varying vec2 v_world_px;
 varying vec4 v_modulate;
@@ -60,5 +62,12 @@ void fragment() {
     vec4 lut_c = sample_semantic_lut_ex(sample_uv, base_c, is_em, lit_base);
     vec3 mood_rgb = use_semantic_lut ? lut_c.rgb : (lut_c.rgb * world_ambient_tint);
     vec3 lit = apply_qfixed_lighting_ex(mood_rgb, lit_base, sample_uv, v_world_px, is_em);
+    if (use_semantic_lut && water_diffuse_light_scale < 0.999) {
+        vec4 idx_l = texture(index_tex, sample_uv);
+        int role_l = int(floor(idx_l.g * 255.0 + 0.5));
+        if (idx_l.a > 0.5 && role_l == 2) {
+            lit = mix(mood_rgb, lit, clamp(water_diffuse_light_scale, 0.0, 1.0));
+        }
+    }
     COLOR = vec4(lit, lut_c.a) * v_modulate;
 }

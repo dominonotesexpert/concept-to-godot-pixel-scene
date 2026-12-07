@@ -24,9 +24,10 @@ Never implement night or weather by slapping a dark semi-transparent rectangle o
 - **Multi-Role & Multi-Slot Index Baking (`scripts/lut_builder.py bake-index`)**:
   - Pass repeatable `--role-mask <role>:<mask.png>` on composite terrain plates so **river water (`liquid_reflective`)**, **distant buildings (`structure_body`)**, and **elevated treetops (`organic_foliage`)** each follow independent night/day curves even on the same texture!
   - Pass repeatable `--emissive-slot-mask <1..8>:<emissive_warm|emissive_neon_cool>:<mask.png>` so up to **8 independent emissive circuits** (e.g. Slot 1 = Door, Slot 2 = Right Window, Slot 3 = Distant Village, Slot 4 = Neon Sign A) toggle ON/OFF independently at runtime via `WorldColor.set_emissive_slot(slot_id, enabled)` (driven by global `int world_emissive_bits`), automatically syncing their matching `WorldLightManager` point lights!
-- **Hot-Swappable World Color Themes (Zero Art Redrawing)**:
-  - Generate multiple biome/weather LUTs from the exact same `master_palette.json` via `lut_builder.py build-lut --theme classic_blue|teal_mist|rainy_fog|winter_frost|arcane_dusk` (or `--theme-config custom_theme.json` for any genre!).
-  - Register all LUTs with `WorldColor.register_theme(name, lut_tex)` and every world material with `WorldColor.register_material(mat)`. Calling `WorldColor.set_world_theme("winter_frost")` re-grades the ENTIRE world in 1 frame without repainting a single pixel!
+- **Hot-Swappable World Color Themes & High-Contrast Cinematic Profile (Zero Art Redrawing)**:
+  - Pass **`--contrast-profile cinematic`** to `lut_builder.py build-lut` whenever building atmospheric twilight/night/rainy scenes: it preserves row `base_state_index` 100% untouched (`0 px` rest fidelity!) while anchoring non-base night surfaces into deep shared cool-slate shadow ink (`L ≈ 0.05..0.28` instead of washed-out `0.47` blue-grey!) so local lamps, shafts, and reflections achieve `>= 3:1` dramatic contrast!
+  - Generate multiple biome/weather LUTs from the exact same `master_palette.json` via `lut_builder.py build-lut --theme classic_blue|teal_mist|rainy_fog|winter_frost|arcane_dusk|cinematic_noir|rainy_neon|amber_hearth` (or `--theme-config custom_theme.json` for any genre!).
+  - Register all LUTs with `WorldColor.register_theme(name, lut_tex)` and every world material with `WorldColor.register_material(mat)`. Calling `WorldColor.set_world_theme("cinematic_noir")` re-grades the ENTIRE world in 1 frame without repainting a single pixel!
 
 ### Layer 2 — True Dynamic 2D Lighting (`WorldLightManager` + `qfixed_light_core.gdshaderinc` + EDT Normals)
 A color LUT sets the world's base mood, but **cannot replace real directional and local 2D light**. Layer 2 runs on top of Layer 1 on every world surface, structure, tree, grass tuft, and actor:
@@ -53,8 +54,13 @@ A color LUT sets the world's base mood, but **cannot replace real directional an
    - Generate via `scripts/edt_normal.py` with **1px transparent border padding** (prevents lost edge bevels on canvas-touching sprites).
    - Scale bevel by object geometry: boxy crates/walls use crisp `bevel = 1.5–2.5 px`; round trees, barrels, props, and actors use `bevel = 3.0–5.0 px`; keep point-light `height_px >= 2× top_height` (e.g. `height_px = 24–32 px`) so sprites look rounder instead of dark-edged.
    - Negate `n.x` when horizontally flipping a sprite (`sprite_flip_h = true`).
-   - **Dynamic Material Registration**: Every node that builds a `ShaderMaterial` at runtime (including `tree_wind_instance.gd`'s `MultiMeshInstance2D` AND `Player.tscn`!) MUST register its material with `get_tree().get_first_node_in_group("world_light_manager")` upon creation — NEVER rely solely on a parent's `_ready()` traversal.
-   - **Wall-Blocking Shadowcasting (Dungeons / Interiors)**: When a scene has interior walls that must stop torchlight, use stack-based 8-octant recursive shadowcasting (or `L1-A` ROI BFS for 1–2 dynamic lights / `L2` `512×64 RG16F` polar shadow map for 16+ lights) instead of radial pass-through light.
+   - **Dynamic Material Registration & v4.0 Cinematic Light Features (`world_light_manager.gd`)**:
+     - Every node that builds a `ShaderMaterial` at runtime MUST register with `WorldLightManager` **EXCEPT far parallax sky, clouds, sun/moon, and distant mountain planes** — filter by node type/container (`node is Parallax2D` or `ParallaxStack`, NEVER by loose substrings like `"sun" in name` which accidentally match `"SunsetVillage"` root nodes!). Register far background planes ONLY with `WorldColor` so local lamps never cast floating halos across distant mountains/sky.
+     - **Soft Window / Opening Pools (`soft = true`)**: For lit windows, doorways, or stalls with no protruding lamp fixture, pass `soft = true` (plus optional elliptical `aspect < 1.0` for wide ground pools or `aspect > 1.0` for tall archway light columns) to `register_light(...)` — produces a flat-topped smooth pool with zero harsh white center disc or concentric ring artifacts!
+     - **2D Pixel Cast Shadows (`occluder_texture` + `cast_shadow = true`)**: Supply a crisp binary world-space occluder mask (`alpha > 0.5` = opaque walls/pillars/overhangs) to `WorldLightManager.occluder_texture` and mark key lamps `cast_shadow = true` for fast 10-step pixel-art raymarched cast shadows!
+     - **Warm GI Bounce Spill (`gi_bounce_strength` / `bounce_gain`)**: Lets nearby brick arches, eaves, and cobblestones receive soft colored indirect glow wrapping around lamps (just like 2D GI).
+     - **Stepped Flicker Models**: Pass `flicker_kind = "flame" | "lantern" | "neon" | "pulse"` and `flicker_amp = 0.06..0.14` for coherent 5 FPS stepped lamp breathing without pixel boil.
+     - **Pixel-Safe Bloom & Framing Grade (`recipes/godot4/shaders/pixel_bloom_grade.gdshader`)**: Place on a `CanvasLayer` above world layers and BELOW UI/HUD to give glowing windows, lanterns, and neon crisp quantized pixel-art glow + optional subtle shadow-ink toe/vignette.
 
 ---
 
@@ -107,3 +113,26 @@ Enforce these 4 non-negotiable rules on every river, pond, canal, harbor, or wet
 4. **Mandatory Bank-Bleed Visual & Temporal-Diff QA Gate**:
    - Export `water_sdf.py --debug-overlay <qa_water_overlay.png>` and visually inspect **every riverbank at ≥2× zoom** to verify `0` stone blocks, boulders, or grass/reed blades lie inside the cyan/magenta water rim.
    - On live Godot GPU captures across multiple wind timestamps (`t = 0.0, 0.4, 0.8, 1.2, 1.6s`), verify **0 temporally flickering pixels** on riverbank masonry, boulders, and non-animated bank grass!
+
+---
+
+## 4. Cinematic Atmosphere & Living Ecosystem Recipes (v4.0)
+
+Rest-frame accuracy and `0 px` stone wobble are only half the craft: a memorable game scene **breathes with light, air, reflections, and narrative motion across foreground, midground, and background**. Copy only the recipes matching the scene's mood from `recipes/godot4/` and wire ALL of them to ONE global `Wind` autoload so weather and motion stay completely coherent:
+
+| Recipe (`recipes/godot4/`) | Visual Role | Key Controls & Loop Discipline |
+| :--- | :--- | :--- |
+| `shaders/volumetric_light_shaft.gdshader` | Stepped pixel-art god rays, broken greenhouse skylight beams, underwater rays, lighthouse sweeps, or horizontal train headlight cones (`horizontal_cone = true`) | `beam_steps = 3..5`, `bayer_edge`, `ray_count`, synced to `wind_time` at `5 FPS` (zero airbrush blur!) |
+| `shaders/puddle_reflection.gdshader` | Wet-street puddle & mirror shoreline reflections — Mode A (`use_screen_mirror = true`) mirrors the live lit stall/lamps above `mirror_y_px` with ZERO SubViewport overhead + integer ripple streaks + expanding pixel raindrop rings! | `mirror_y_px`, `vertical_squash`, `glow_boost`, optional organic `puddle_mask_tex` (`filter_nearest`) |
+| `shaders/depth_haze_band.gdshader` | Rigid layer-space atmospheric fog on mid/far `Parallax2D` planes with `keep_shade` protecting dark silhouettes and `emissive_preserve_luma` letting distant windows/beacons shine through mist | `haze_share` (`0.25` BG1, `0.50` BG2, `0.70` BG3), `keep_shade = 0.40` |
+| `shaders/pixel_bloom_grade.gdshader` | World-post quantized pixel bloom + shared shadow-ink toe + subtle framing vignette (CanvasLayer below HUD!) | `bloom_threshold = 0.78`, `bloom_steps = 4.0`, `bloom_land_on_surface = 0.72` |
+| `scripts/coherent_steam.gd` | Connected, tapering, warm under-lit pixel steam/smoke plume (ramen stalls, vents, chimneys, hot springs) — never detached dot bubbles! | `plume_height_px`, `color_base_warm`, `loop_seconds`, reads `Wind.wind_time` |
+| `scripts/hanging_sway_prop.gd` | Second-order damped pendulum for lanterns, tavern signs, or cages reading `Wind` + synchronized `WorldLightManager` point light at live bob coordinates | `cord_length_px`, `spring_freq_hz`, `emit_world_light`, `push(impulse)` |
+| `scripts/wave_cloth_line.gd` | Sagging catenary laundry lines, street banners, or shop noren curtains with row-by-row whole-pixel billow and fold shading | `span_end`, `sag_px`, `items[]`, `loop_seconds` |
+| `scripts/ambient_weather_rain.gd` | Two-depth layered pixel `rain` (with ground/awning `splash_lines`!), `snow`, `fireflies`, and **light-bound `shaft_motes`** strictly masked inside `mote_rects` / `mote_circles` | Closed-form `loop_seconds` (`t=0 == t=T` exact!) |
+| `scripts/ambient_critters.gd` | Living `perched_birds` (bob, peck, hop arcs on roofs/wires), `sky_flock` gliding across horizon, and underwater `fish_school` | `perch_points`, `travel_rect`, `loop_seconds` |
+| `scripts/transit_mover.gd` | Periodic background/overpass cinematic transit (elevated train/tram with sweeping headlight cone, bobbing river boat with lantern) | `start_pos`, `end_pos`, `loop_seconds`, `emit_headlight` |
+
+### Minimum Living-Scene Standard (Checked by `scripts/qa_round.py`)
+- Aim for **`>= 20%`–`50%`** 16×9 screen tile motion coverage across `qa_motion_00..05.png`, with activity present across at least 2–3 horizontal screen bands (e.g., upper sky/transit + mid steam/lanterns/foliage + lower water/puddles/rain splashes) while maintaining **`hard_locked_moving_px == 0`**.
+- Keep all periodic movers on shared divisors of `loop_seconds` (e.g. `6.0s` or `8.0s`) so showcase captures recorded via `scripts/record_pixel_video.py` achieve `SEAM_EXACT`/`SEAM_OK` and `CADENCE_OK`!

@@ -154,9 +154,12 @@ def lint_godot_project(proj_dir: Path) -> dict:
                 errors.append(f"{sf.relative_to(proj_dir)}: missing #include \"{target}\"")
         for uni in re.finditer(r"uniform\s+sampler2D\s+(\w+)([^;]*);", stxt):
             uname, hints = uni.group(1), uni.group(2)
-            if any(k in uname.lower() for k in ("lut", "index", "atlas", "sdf", "meta")):
+            if any(k in uname.lower() for k in ("lut", "index", "atlas", "sdf", "meta", "mask", "occluder")):
                 if "filter_nearest" not in hints:
-                    errors.append(f"{sf.relative_to(proj_dir)}: sampler `{uname}` missing filter_nearest hint")
+                    errors.append(
+                        f"{sf.relative_to(proj_dir)}: sampler `{uname}` missing filter_nearest hint "
+                        "(see: python3 scripts/ref_route.py 02 5)"
+                    )
     checks["shaders_checked"] = len(shader_files)
 
     # 4. Check .import files for LUT/index PNGs (lossless, no mipmaps, no hdr_as_srgb)
