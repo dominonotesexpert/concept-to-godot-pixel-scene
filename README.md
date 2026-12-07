@@ -10,7 +10,7 @@
 [![Python 3.10+ Pillow](https://img.shields.io/badge/Python-3.10%2B%20%2B%20Pillow-3776ab.svg)](https://python-pillow.org/)
 [![Claude Code & Codex Desktop](https://img.shields.io/badge/Agents-Claude%20Code%20%7C%20Codex%20Desktop-a855f7.svg)](#quick-start-codex-desktop-vs-claude-code)
 
-**English** | [简体中文](README_CN.md) | [Changelog (v4.0.0)](CHANGELOG.md)
+**English** | [简体中文](README_CN.md) | [日本語](README_JA.md) | [한국어](README_KO.md) | [Changelog (v4.0.0)](CHANGELOG.md)
 
 <br/>
 
@@ -226,7 +226,7 @@ python3 tests/test_toolkit.py
 concept-to-godot-pixel-scene/
 ├── SKILL.md                        # Agent 5-phase v4.0 Cinematic & Living Worlds SOP
 ├── CHANGELOG.md                    # Release history (v4.0.0, v3.2.1, v3.2.0)
-├── README.md / README_CN.md        # English & Chinese documentation
+├── README.md / README_CN.md / README_JA.md / README_KO.md  # EN / ZH / JA / KO documentation
 ├── provider_config.example.json    # host_native + OpenAI / Gemini / custom gateway template
 ├── scripts/                        # 16 pure Python 3.10+ & Pillow deterministic CLI tools
 ├── recipes/godot4/                 # 34 hardened .gdshaderinc, .gdshader & .gd building blocks

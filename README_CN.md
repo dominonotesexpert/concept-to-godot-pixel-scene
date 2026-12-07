@@ -10,7 +10,7 @@
 [![Python 3.10+ Pillow](https://img.shields.io/badge/Python-3.10%2B%20%2B%20Pillow-3776ab.svg)](https://python-pillow.org/)
 [![Claude Code & Codex Desktop](https://img.shields.io/badge/Agents-Claude%20Code%20%7C%20Codex%20Desktop-a855f7.svg)](#快速上手codex-桌面版-vs-claude-code)
 
-[English](README.md) | **简体中文** | [更新日志 (v4.0.0)](CHANGELOG.md)
+[English](README.md) | **简体中文** | [日本語](README_JA.md) | [한국어](README_KO.md) | [更新日志 (v4.0.0)](CHANGELOG.md)
 
 <br/>
 
